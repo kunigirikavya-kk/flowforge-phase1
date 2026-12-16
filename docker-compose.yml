@@ -16,5 +16,60 @@ services:
     container_name: flowforge-redis
     ports:
       - "6379:6379"
+  backend:
+    build: ./backend
+    container_name: flowforge-api
+    environment:
+      DATABASE_URL: postgresql+psycopg://flowforge:flowforge_dev@db:5432/flowforge
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-development-only-change-me}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_started
+      redis:
+        condition: service_started
+  frontend:
+    build: ./frontend
+    container_name: flowforge-web
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+  worker:
+    build: ./backend
+    command: celery -A app.workers.celery_app.celery_app worker --loglevel=info
+    environment:
+      DATABASE_URL: postgresql+psycopg://flowforge:flowforge_dev@db:5432/flowforge
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-development-only-change-me}
+    depends_on:
+      - backend
+      - redis
+  beat:
+    build: ./backend
+    command: celery -A app.workers.celery_app.celery_app beat --loglevel=info
+    environment:
+      DATABASE_URL: postgresql+psycopg://flowforge:flowforge_dev@db:5432/flowforge
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-development-only-change-me}
+    depends_on:
+      - redis
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: flowforge-mailpit
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+  streamlit:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    command: streamlit run streamlit_app.py --server.address 0.0.0.0 --server.port 8501
+    container_name: flowforge-streamlit
+    environment:
+      FLOWFORGE_API_URL: http://backend:8000/api/v1
+    ports:
+      - "8501:8501"
+    depends_on:
+      - backend
 volumes:
   flowforge_postgres:

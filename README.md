@@ -84,6 +84,36 @@ Frontend: http://localhost:5173
 - Refresh the workflow list and view API error/success messages.
 
 ## Notes
-- PostgreSQL is used locally through Docker Compose.
-- The backend creates the initial table automatically for this learning foundation. Before production, add Alembic migrations, authentication, authorization, structured logging, rate limiting, and secrets management.
-- Redis is provisioned now; background workers will be introduced in the automation phase.
+- PostgreSQL is used locally through Docker Compose and the existing `flowforge_postgres` volume is preserved.
+- Use Alembic for schema changes: `cd backend; .\.venv\Scripts\alembic.exe upgrade head`.
+- Authentication uses Argon2 passwords, short-lived bearer access tokens and HTTP-only rotating refresh cookies.
+- AI generation remains unavailable until a provider credential is configured.
+
+## Docker
+```powershell
+docker compose up -d --build
+docker compose exec backend alembic upgrade head
+docker compose ps
+```
+
+Mailpit is available at http://localhost:8025.
+
+## Python-first interface
+Start FastAPI and Streamlit without the React frontend:
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+python -m uvicorn app.main:app --reload
+streamlit run streamlit_app.py --server.port 8501
+```
+Streamlit: http://localhost:8501
+
+## Typer CLI
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m app.cli --help
+.\.venv\Scripts\python.exe -m app.cli workflow validate ..\demo\workflows\employee_onboarding.json
+.\.venv\Scripts\python.exe -m app.cli workflow run ..\demo\workflows\employee_onboarding.json
+.\.venv\Scripts\python.exe -m app.cli document process ..\demo\data\employees.csv
+.\.venv\Scripts\python.exe -m app.cli etl run ..\demo\data\employees.csv ..\runtime\employees.xlsx
+```

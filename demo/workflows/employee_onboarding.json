@@ -1,0 +1,13 @@
+{
+  "nodes": [
+    {"id": "trigger", "type": "manual_trigger", "name": "Manual Trigger", "config": {}},
+    {"id": "task", "type": "create_task", "name": "Create Onboarding Task", "config": {"title": "Complete employee onboarding"}},
+    {"id": "approval", "type": "manager_approval", "name": "Manager Approval", "config": {}},
+    {"id": "success", "type": "success", "name": "Completed", "config": {}}
+  ],
+  "edges": [
+    {"id": "e1", "source": "trigger", "target": "task"},
+    {"id": "e2", "source": "task", "target": "approval"},
+    {"id": "e3", "source": "approval", "target": "success"}
+  ]
+}
