@@ -1,6 +1,6 @@
 # FlowForge – Business Automation Platform
 
-Phase 1 foundation: React + FastAPI + PostgreSQL.
+Business automation platform: React + FastAPI + PostgreSQL, with a Python-first Streamlit interface.
 
 ## Prerequisites
 - Python 3.11+
@@ -75,13 +75,47 @@ Frontend: http://localhost:5173
 - `PATCH /api/v1/workflows/{workflow_id}`
 - `DELETE /api/v1/workflows/{workflow_id}`
 
-## Phase 1 frontend features
-- View total, active, and draft workflow counts.
+## Workspace frontend features
+- Responsive login, registration, password reset and workspace dashboard.
+- View total, active, draft and paused counts, with status filtering and workflow search.
 - Create workflows with name and description.
 - Edit existing workflows.
-- Change workflow status: draft, active, or paused.
+- Change workflow status: draft, active, paused, or archived.
 - Delete workflows after confirmation.
 - Refresh the workflow list and view API error/success messages.
+
+
+## Authentication and validation
+
+- Registration requires a valid email, full name and organization name (2–150 characters after trimming), and a password of 12–128 characters that is not only whitespace. The web form requires password confirmation; the API independently validates the submitted fields.
+- Emails are normalized; duplicate registration returns HTTP 409. Existing passwords still work even if they predate the new registration minimum. Configure a strong, unique `JWT_SECRET_KEY`.
+- Access tokens remain in browser memory and refresh tokens use an HTTP-only cookie. Expired access tokens are refreshed once and the original protected request is retried once; an invalid refresh requires signing in again.
+- On HTTPS deployments set `REFRESH_COOKIE_SECURE=true`, configure trusted CORS origins, use a unique secret, and add production-grade authentication rate limiting and monitoring.
+
+### Local password-reset email
+
+Docker Compose connects the existing Mailpit service to the backend automatically. For a backend run directly with Uvicorn, start Mailpit with `docker compose up -d mailpit` and add the following to your existing **backend/.env** (do not replace your database URL or JWT secret):
+
+```dotenv
+SMTP_HOST=localhost
+SMTP_PORT=1025
+SMTP_SENDER=no-reply@flowforge.local
+FRONTEND_URL=http://localhost:5173
+```
+
+Restart the API, select **Forgot password?** in the web app, and open the message at http://localhost:8025. The link is valid for one hour and is single-use. Resetting a password revokes existing refresh tokens. If SMTP is not configured the API returns a clear unavailable message, rather than claiming an email was sent. Mailpit is a local test inbox, not a real external email service. To use real SMTP, configure the host, sender, port, optional username/password and STARTTLS, and the actual frontend URL.
+
+### Tests
+
+```powershell
+cd backend
+python -m pytest tests -q
+cd ../frontend
+npm test
+npm run build
+```
+
+Authentication API tests use an isolated SQLite database and do not modify your local FlowForge database.
 
 ## Notes
 - PostgreSQL is used locally through Docker Compose and the existing `flowforge_postgres` volume is preserved.

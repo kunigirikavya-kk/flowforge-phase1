@@ -8,6 +8,14 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 15
     refresh_token_days: int = 14
+    refresh_cookie_secure: bool = False  # Enable when serving over HTTPS.
+    frontend_url: str = "http://localhost:5173"
+    smtp_host: str | None = None
+    smtp_port: int = 1025
+    smtp_sender: str = "no-reply@flowforge.local"
+    smtp_starttls: bool = False
+    smtp_username: str | None = None
+    smtp_password: str | None = None
     cors_origins: list[str] = ["http://localhost:5173"]
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

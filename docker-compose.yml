@@ -22,6 +22,9 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://flowforge:flowforge_dev@db:5432/flowforge
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-development-only-change-me}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      FRONTEND_URL: http://localhost:5173
     ports:
       - "8000:8000"
     depends_on:

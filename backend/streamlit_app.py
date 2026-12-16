@@ -177,9 +177,14 @@ if st.session_state.access_token is None:
             full_name = st.text_input("Full name")
             org_name = st.text_input("Organization name")
             reg_email = st.text_input("Email", key="reg_email")
-            reg_password = st.text_input("Password", type="password", key="reg_password")
+            reg_password = st.text_input("Password", type="password", key="reg_password", help="Use 12–128 characters; a memorable passphrase works well.")
+            reg_confirm = st.text_input("Confirm password", type="password", key="reg_confirm")
             registered = st.form_submit_button("Create workspace")
-        if registered:
+        if registered and not reg_confirm:
+            st.error("Confirm your password.")
+        elif registered and reg_confirm != reg_password:
+            st.error("Passwords do not match.")
+        elif registered:
             try:
                 api("POST", "/auth/register", json={
                     "email": reg_email,
