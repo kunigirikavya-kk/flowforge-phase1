@@ -160,3 +160,16 @@ def test_inactive_user_cannot_login(auth_client):
         user.is_active = False
         db.commit()
     assert login(client).status_code == 401
+
+
+def test_existing_internal_email_account_can_sign_in_without_relaxing_registration(auth_client):
+    client, engine = auth_client
+    assert register(client, email="manager@example.local").status_code == 422
+    assert register(client).status_code == 201
+    with Session(engine) as db:
+        user = db.scalar(select(User))
+        user.email = "manager@example.local"
+        db.commit()
+    assert login(client, email="  MANAGER@example.local  ").status_code == 200
+    assert login(client, email="manager@example.local", password="incorrect").status_code == 401
+    assert login(client, email="not-an-email").status_code == 422

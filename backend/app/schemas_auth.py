@@ -43,6 +43,13 @@ class EmailRequest(BaseModel):
         return value.lower()
 
 
+class AccountEmailRequest(EmailRequest):
+    # Sign-in/reset look up an existing account, rather than create a new
+    # mailbox identity. Support internal demo domains such as .local while
+    # still requiring a syntactically plausible email and an exact DB match.
+    email: str = Field(min_length=3, max_length=254, pattern=r"^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$")
+
+
 class RegisterRequest(EmailRequest):
     full_name: Name
     password: NewPassword
@@ -54,7 +61,7 @@ class RegisterRequest(EmailRequest):
         return validate_password(value)
 
 
-class LoginRequest(EmailRequest):
+class LoginRequest(AccountEmailRequest):
     # Do not apply the new registration minimum to existing accounts.
     password: ExistingPassword
 
@@ -77,7 +84,7 @@ class UserRead(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class ForgotPasswordRequest(EmailRequest):
+class ForgotPasswordRequest(AccountEmailRequest):
     pass
 
 

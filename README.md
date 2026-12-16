@@ -67,6 +67,14 @@ npm run dev
 
 Frontend: http://localhost:5173
 
+If Vite reports port 5173 is occupied and starts on 5174 instead, the backend's default CORS allowlist supports both ports. If your existing `backend/.env` defines `CORS_ORIGINS`, update that line to include the exact frontend origin:
+
+```dotenv
+CORS_ORIGINS=["http://localhost:5173","http://localhost:5174","http://127.0.0.1:5173","http://127.0.0.1:5174"]
+```
+
+Restart FastAPI after changing `.env`. Use the same hostname for frontend and API (prefer `localhost`) so that the refresh cookie works as expected. For a different frontend port, explicitly add its origin and update `FRONTEND_URL` if sending password-reset links. In production replace the development list with your trusted HTTPS frontend origin; do not use a wildcard with credentials.
+
 ## Phase 1 API
 - `GET /health`
 - `POST /api/v1/workflows`
@@ -88,7 +96,7 @@ Frontend: http://localhost:5173
 ## Authentication and validation
 
 - Registration requires a valid email, full name and organization name (2–150 characters after trimming), and a password of 12–128 characters that is not only whitespace. The web form requires password confirmation; the API independently validates the submitted fields.
-- Emails are normalized; duplicate registration returns HTTP 409. Existing passwords still work even if they predate the new registration minimum. Configure a strong, unique `JWT_SECRET_KEY`.
+- Emails are normalized; duplicate registration returns HTTP 409. Sign-in and password reset can look up existing internal demo addresses such as `.local`; new registrations still require a valid email address. Existing passwords still work even if they predate the new registration minimum. Configure a strong, unique `JWT_SECRET_KEY`.
 - Access tokens remain in browser memory and refresh tokens use an HTTP-only cookie. Expired access tokens are refreshed once and the original protected request is retried once; an invalid refresh requires signing in again.
 - On HTTPS deployments set `REFRESH_COOKIE_SECURE=true`, configure trusted CORS origins, use a unique secret, and add production-grade authentication rate limiting and monitoring.
 
