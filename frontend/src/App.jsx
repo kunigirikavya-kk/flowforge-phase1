@@ -260,7 +260,7 @@ function Workspace({ user, onLogout, loggingOut, onExpired }) {
                 <option value="all">All statuses</option>{statuses.map(status => <option key={status} value={status}>{statusName(status)}</option>)}
               </select>
             </div>
-            {loading && !loaded ? <div className="empty" role="status"><div className="loader" /><p>Loading workflows…</p></div>
+            {loading && !loaded ? <div className="empty" role="status"><div className="skeleton-row w-60" /><div className="skeleton-row w-85" /><div className="skeleton-row w-72" /><p>Loading workflows…</p></div>
               : !loaded ? <div className="empty"><strong>Unable to load workflows</strong><p>Try refreshing the list.</p></div>
                 : filtered.length === 0 ? <div className="empty"><div className="empty-icon" aria-hidden="true">⌘</div>
                   <strong>{workflows.length ? 'No matching workflows' : 'No workflows yet'}</strong>

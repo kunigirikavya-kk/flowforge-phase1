@@ -128,14 +128,25 @@ export default function AuthScreen({ onAuthenticated, resetToken = '', onClearRe
       <section className="auth-visual" aria-label="FlowForge business automation">
         <div className="brand"><span className="brand-mark">F</span>FlowForge</div>
         <div className="auth-hero">
+          <p className="hero-eyebrow">BUSINESS AUTOMATION PLATFORM</p>
           <h2>Make work<br />flow better.</h2>
           <p>Design, manage and monitor your business processes in one workspace.</p>
+          <ul className="hero-features">
+            <li><span aria-hidden="true">✓</span> Visual graph builder — design processes without code</li>
+            <li><span aria-hidden="true">✓</span> Approvals, tasks and notifications out of the box</li>
+            <li><span aria-hidden="true">✓</span> Immutable versions with a full audit trail per node</li>
+          </ul>
           <div className="process-preview" aria-label="Example business workflow">
             <div className="process-card"><span className="process-icon" aria-hidden="true">↗</span><div><strong>Request received</strong><small>Trigger</small></div></div>
             <div className="process-connector" aria-hidden="true" />
             <div className="process-card process-middle"><span className="process-icon" aria-hidden="true">✓</span><div><strong>Manager approval</strong><small>Decision</small></div></div>
             <div className="process-connector" aria-hidden="true" />
             <div className="process-card"><span className="process-icon" aria-hidden="true">→</span><div><strong>Process completed</strong><small>Action</small></div></div>
+          </div>
+          <div className="trust-strip" aria-label="Platform highlights">
+            <div className="trust-item"><strong>59</strong><span>REST endpoints</span></div>
+            <div className="trust-item"><strong>97</strong><span>automated tests</span></div>
+            <div className="trust-item"><strong>E2E</strong><span>verified flows</span></div>
           </div>
         </div>
         <div className="auth-visual-footer">FlowForge · Business automation</div>
