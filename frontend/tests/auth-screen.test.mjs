@@ -44,6 +44,17 @@ test('login mode renders email, password and register affordances', () => {
   assert.doesNotMatch(markup, /Reset password/)
 })
 
+test('hero markets the platform with features and verified stats', () => {
+  const markup = html({ onAuthenticated: () => {} })
+  assert.match(markup, /BUSINESS AUTOMATION PLATFORM/)
+  assert.match(markup, /Make work/)
+  assert.match(markup, /Visual graph builder/i)
+  assert.match(markup, /Immutable versions/i)
+  assert.match(markup, /REST endpoints/)
+  assert.match(markup, /automated tests/)
+  assert.match(markup, /FlowForge/)
+})
+
 test('reset mode renders when a reset token is provided and hides login fields', () => {
   const markup = html({ onAuthenticated: () => {}, resetToken: 'token-abc' })
   assert.match(markup, /Reset password|New password/i)
