@@ -12,7 +12,11 @@ branch_labels = None
 depends_on = None
 
 def upgrade() -> None:
-    indexes = {item["name"] for item in inspect(op.get_bind()).get_indexes("workflows")}
+    inspector = inspect(op.get_bind())
+    # On fresh databases the workflows table is created by 003; skip here.
+    if "workflows" not in inspector.get_table_names():
+        return
+    indexes = {item["name"] for item in inspector.get_indexes("workflows")}
     if "ix_workflows_organization_id" not in indexes:
         op.create_index("ix_workflows_organization_id", "workflows", ["organization_id"])
     if "ix_workflows_department_id" not in indexes:

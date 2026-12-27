@@ -6,4 +6,7 @@ COPY app ./app
 COPY streamlit_app.py .
 COPY alembic ./alembic
 COPY alembic.ini .
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+COPY scripts ./scripts
+# Runs alembic upgrade head, then uvicorn on the platform-provided $PORT.
+CMD ["python", "scripts/start_prod.py"]
+

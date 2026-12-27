@@ -1,5 +1,9 @@
 # Deployment Guide
 
+**Cloud (recommended for demos/interviews):** see [DEPLOYMENT_RAILWAY.md](DEPLOYMENT_RAILWAY.md) —
+a verified 3-service Railway deployment (API + nginx SPA + PostgreSQL) that fits the
+free plan, runs `alembic upgrade head` on every boot, and needs no credit card.
+
 ## Topology
 
 ```
