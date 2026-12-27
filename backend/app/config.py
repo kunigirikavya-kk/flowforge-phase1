@@ -1,6 +1,16 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+def normalize_database_url(url: str) -> str:
+    """Accept the URL shapes providers hand us (postgres://, postgresql://) and
+    map them to the psycopg 3 dialect the app installs."""
+    if url.startswith("postgres://"):
+        return url.replace("postgres://", "postgresql+psycopg://", 1)
+    if url.startswith("postgresql://"):
+        return url.replace("postgresql://", "postgresql+psycopg://", 1)
+    return url
+
+
 class Settings(BaseSettings):
     app_name: str = "FlowForge API"
     database_url: str = "postgresql+psycopg://flowforge:flowforge_dev@localhost:5432/flowforge"
@@ -29,6 +39,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:5173",
         "http://127.0.0.1:5174",
     ]
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.database_url = normalize_database_url(self.database_url)
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 settings = Settings()
