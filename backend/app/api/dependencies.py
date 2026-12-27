@@ -3,9 +3,9 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError
 from sqlalchemy.orm import Session
 
+from app.core.security import decode_token
 from app.database import get_db
 from app.models import User
-from app.core.security import decode_token
 
 bearer = HTTPBearer(auto_error=False)
 

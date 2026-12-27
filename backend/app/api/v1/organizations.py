@@ -1,14 +1,14 @@
 from datetime import datetime, timedelta, timezone
-import re
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.models import Organization, OrganizationMembership, Invitation, User
-from app.schemas_organizations import OrganizationRead, OrganizationCreate, InvitationCreate
 from app.api.dependencies import get_current_user, require_roles
 from app.core.security import random_token, token_hash
+from app.database import get_db
+from app.models import Invitation, Organization, User
+from app.schemas_organizations import InvitationCreate, OrganizationCreate, OrganizationRead
 
 router = APIRouter(prefix="/organizations", tags=["Organizations"])
 
@@ -19,7 +19,11 @@ def list_organizations(user: User = Depends(get_current_user), db: Session = Dep
     return db.scalars(select(Organization).where(Organization.id == user.organization_id)).all()
 
 @router.post("", response_model=OrganizationRead, status_code=201)
-def create_organization(payload: OrganizationCreate, user: User = Depends(require_roles("admin")), db: Session = Depends(get_db)):
+def create_organization(
+    payload: OrganizationCreate,
+    user: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+):
     raise HTTPException(409, "Organization already exists for this workspace")
 
 @router.post("/{organization_id}/invitations")

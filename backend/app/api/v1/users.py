@@ -2,10 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.models import User, OrganizationMembership
-from app.schemas_auth import UserRead
 from app.api.dependencies import get_current_user, require_roles
+from app.database import get_db
+from app.models import OrganizationMembership, User
+from app.schemas_auth import UserRead
 
 router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -28,7 +28,12 @@ def get_user(user_id: int, user: User = Depends(get_current_user), db: Session =
     return target
 
 @router.patch("/{user_id}", response_model=UserRead)
-def update_user(user_id: int, payload: dict, user: User = Depends(require_roles("admin")), db: Session = Depends(get_db)):
+def update_user(
+    user_id: int,
+    payload: dict,
+    user: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+):
     target = db.get(User, user_id)
     if target is None or target.organization_id != user.organization_id:
         raise HTTPException(404, "User not found")
@@ -41,7 +46,12 @@ def update_user(user_id: int, payload: dict, user: User = Depends(require_roles(
     return target
 
 @router.patch("/{user_id}/role", response_model=UserRead)
-def change_role(user_id: int, payload: dict, user: User = Depends(require_roles("admin")), db: Session = Depends(get_db)):
+def change_role(
+    user_id: int,
+    payload: dict,
+    user: User = Depends(require_roles("admin")),
+    db: Session = Depends(get_db),
+):
     role = payload.get("role")
     if role not in ("admin", "manager", "employee"):
         raise HTTPException(422, "Role must be admin, manager or employee")

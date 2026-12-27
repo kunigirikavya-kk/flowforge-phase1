@@ -1,7 +1,7 @@
-from datetime import datetime, timedelta, timezone
 import logging
 import re
 import smtplib
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from fastapi.exceptions import RequestValidationError
@@ -10,18 +10,34 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.models import Organization, OrganizationMembership, RefreshToken, PasswordResetToken, User
-from app.schemas_auth import (
-    RegisterRequest, LoginRequest, TokenResponse, UserRead, ForgotPasswordRequest,
-    ResetPasswordRequest, ChangePasswordRequest,
-)
-from app.core.security import (
-    hash_password, verify_password, create_access_token, random_token, token_hash,
-)
-from app.core.email import send_password_reset
-from app.config import settings
 from app.api.dependencies import get_current_user
+from app.config import settings
+from app.core.email import send_password_reset
+from app.core.security import (
+    create_access_token,
+    hash_password,
+    random_token,
+    token_hash,
+    verify_password,
+)
+from app.database import get_db
+from app.models import (
+    Invitation,
+    Organization,
+    OrganizationMembership,
+    PasswordResetToken,
+    RefreshToken,
+    User,
+)
+from app.schemas_auth import (
+    ChangePasswordRequest,
+    ForgotPasswordRequest,
+    LoginRequest,
+    RegisterRequest,
+    ResetPasswordRequest,
+    TokenResponse,
+    UserRead,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +94,39 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     if db.scalar(select(User).where(User.email == payload.email)):
         raise HTTPException(409, "A user with this email already exists")
     password_hash = hash_password(payload.password)
-    base_slug = slugify(payload.organization_name)
+    now = datetime.now(timezone.utc)
+
+    if payload.invite_token:
+        invitation = db.scalar(select(Invitation).where(
+            Invitation.token_hash == token_hash(payload.invite_token)
+        ).with_for_update())
+        if (
+            invitation is None
+            or invitation.accepted_at is not None
+            or has_expired(invitation.expires_at, now)
+        ):
+            raise HTTPException(400, "Invitation is invalid or has expired")
+        if invitation.email.lower() != payload.email:
+            raise HTTPException(400, "Invitation email does not match the registration email")
+        organization = db.get(Organization, invitation.organization_id)
+        if organization is None:
+            raise HTTPException(400, "Invitation organization no longer exists")
+        user = User(
+            email=payload.email, full_name=payload.full_name,
+            password_hash=password_hash, role=invitation.role,
+            organization_id=organization.id, is_active=True,
+        )
+        db.add(user)
+        db.flush()
+        db.add(OrganizationMembership(
+            organization_id=organization.id, user_id=user.id, role=invitation.role
+        ))
+        invitation.accepted_at = now
+        db.commit()
+        db.refresh(user)
+        return user
+
+    base_slug = slugify(payload.organization_name or "")
     # Retry an organization slug conflict or handle concurrent duplicate email
     # registrations without leaking a database error or leaving an orphan org.
     for attempt in range(3):
@@ -218,7 +266,11 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
 
 
 @router.post("/change-password")
-def change_password(payload: ChangePasswordRequest, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def change_password(
+    payload: ChangePasswordRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     if not verify_password(payload.current_password, user.password_hash):
         raise HTTPException(400, "Current password is incorrect")
     user.password_hash = hash_password(payload.new_password)

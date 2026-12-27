@@ -1,12 +1,13 @@
 import asyncio
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user, require_roles
+from app.config import settings
 from app.database import get_db
 from app.engine.executor import WorkflowExecutor
 from app.engine.registry import registry
@@ -14,6 +15,8 @@ from app.engine.validator import validate_graph
 from app.models import (
     Approval,
     NodeExecution,
+    Notification,
+    Task,
     User,
     Workflow,
     WorkflowExecution,
@@ -124,6 +127,7 @@ def execute_workflow(
     if idempotency_key:
         existing = db.scalar(select(WorkflowExecution).where(
             WorkflowExecution.organization_id == user.organization_id,
+            WorkflowExecution.workflow_id == workflow_id,
             WorkflowExecution.idempotency_key == idempotency_key,
         ))
         if existing:
@@ -134,6 +138,26 @@ def execute_workflow(
     ).order_by(WorkflowVersion.version.desc()))
     if version is None:
         raise HTTPException(409, "Workflow has no published version")
+
+    if settings.execution_backend == "celery":
+        # Persist a queued execution first, then let the worker own the run.
+        execution = WorkflowExecution(
+            organization_id=user.organization_id, workflow_id=workflow_id,
+            workflow_version_id=version.id, status="queued", trigger_type="manual",
+            context_json={}, idempotency_key=idempotency_key,
+        )
+        db.add(execution)
+        db.commit()
+        from app.workers.workflow_tasks import execute_workflow_task
+        execute_workflow_task.delay(execution.id)
+        return {
+            "id": execution.id,
+            "status": execution.status,
+            "error": None,
+            "duration_seconds": None,
+            "backend": "celery",
+        }
+
     execution = WorkflowExecution(
         organization_id=user.organization_id, workflow_id=workflow_id,
         workflow_version_id=version.id, status="running", trigger_type="manual",
@@ -143,12 +167,13 @@ def execute_workflow(
     db.add(execution)
     db.flush()
     started_monotonic = time.monotonic()
-    _run_and_persist_execution(
+    run_persisted_execution(
         db,
         execution,
         version.graph_json,
-        user,
+        user.organization_id,
         {"workflow_id": workflow_id, "execution_id": execution.id},
+        actor_id=user.id,
     )
     db.refresh(execution)
     duration_seconds = round(time.monotonic() - started_monotonic, 4)
@@ -157,18 +182,25 @@ def execute_workflow(
         "status": execution.status,
         "error": execution.error,
         "duration_seconds": duration_seconds,
+        "backend": "sync",
     }
 
 
-def _run_and_persist_execution(
+def run_persisted_execution(
     db: Session,
     execution: WorkflowExecution,
     graph: dict,
-    user: User,
+    organization_id: int,
     initial_context: dict,
     completed_node_outputs: dict[str, dict] | None = None,
     approval_decisions: dict[str, str] | None = None,
+    actor_id: int | None = None,
 ) -> None:
+    """Execute a graph and persist execution, node and side-effect state atomically.
+
+    This is the single persistence path shared by the synchronous API and the
+    Celery worker, so both backends produce identical execution records.
+    """
     try:
         result = asyncio.run(WorkflowExecutor(timeout_seconds=300).execute(
             graph,
@@ -183,9 +215,9 @@ def _run_and_persist_execution(
         db.commit()
         return
 
+    now = datetime.now(timezone.utc)
     execution.context_json = result.context.values
     execution.error = None
-    now = datetime.now(timezone.utc)
     for node in graph.get("nodes", []):
         node_id = str(node.get("id", ""))
         node_type = str(node.get("type", ""))
@@ -199,7 +231,7 @@ def _run_and_persist_execution(
         ))
         if node_execution is None:
             node_execution = NodeExecution(
-                organization_id=user.organization_id,
+                organization_id=organization_id,
                 execution_id=execution.id,
                 node_id=node_id,
                 node_type=node_type,
@@ -219,8 +251,9 @@ def _run_and_persist_execution(
             ))
             if pending is None:
                 approver = db.scalar(select(User).where(
-                    User.organization_id == user.organization_id,
+                    User.organization_id == organization_id,
                     User.role.in_(["admin", "manager"]),
+                    User.is_active.is_(True),
                 ).order_by(User.id))
                 if approver is None:
                     node_execution.status = "failed"
@@ -232,17 +265,77 @@ def _run_and_persist_execution(
                     db.commit()
                     return
                 db.add(Approval(
-                    organization_id=user.organization_id,
+                    organization_id=organization_id,
                     execution_id=execution.id,
                     node_id=node_id,
                     approver_id=approver.id,
                     status="pending",
-                    deadline_at=now.replace(hour=23, minute=59),
+                    deadline_at=(now + timedelta(days=1)).replace(
+                        hour=23, minute=59, second=59, microsecond=0
+                    ),
                 ))
+                db.add(Notification(
+                    organization_id=organization_id,
+                    user_id=approver.id,
+                    title="Approval required",
+                    message=(
+                        f"Execution {execution.id} is waiting for your decision "
+                        f"at node '{node_id}'."
+                    ),
+                ))
+
+    for effect in result.effects or []:
+        apply_execution_effect(db, effect, organization_id, actor_id)
 
     execution.status = result.status
     execution.finished_at = None if result.status == "waiting" else now
     db.commit()
+
+
+def apply_execution_effect(
+    db: Session,
+    effect: dict,
+    organization_id: int,
+    actor_id: int | None = None,
+) -> None:
+    """Turn a plugin-declared side effect into durable organization state."""
+    kind = effect.get("kind")
+    if kind == "task":
+        title = str(effect.get("title") or "").strip()
+        if not title:
+            return
+        priority = str(effect.get("priority") or "medium")
+        if priority not in ("low", "medium", "high"):
+            priority = "medium"
+        db.add(Task(
+            organization_id=organization_id,
+            title=title[:200],
+            description=effect.get("description"),
+            priority=priority,
+            assignee_id=effect.get("assignee_id") or actor_id,
+            status="pending",
+        ))
+    elif kind == "notification":
+        title = str(effect.get("title") or "").strip()
+        if not title:
+            return
+        message = str(effect.get("message") or "")
+        target_user_id = effect.get("user_id")
+        if target_user_id is None:
+            targets = db.scalars(select(User.id).where(
+                User.organization_id == organization_id,
+                User.role.in_(["admin", "manager"]),
+                User.is_active.is_(True),
+            )).all()
+        else:
+            targets = [target_user_id]
+        for user_id in targets:
+            db.add(Notification(
+                organization_id=organization_id,
+                user_id=user_id,
+                title=title[:200],
+                message=message,
+            ))
 
 
 def resume_workflow_execution(db: Session, execution: WorkflowExecution, user: User) -> None:
@@ -265,14 +358,15 @@ def resume_workflow_execution(db: Session, execution: WorkflowExecution, user: U
         NodeExecution.status == "completed",
     )).all()
     completed_outputs = {node.node_id: node.output_json for node in existing_nodes}
-    _run_and_persist_execution(
+    run_persisted_execution(
         db,
         execution,
         version.graph_json,
-        user,
+        user.organization_id,
         context,
         completed_node_outputs=completed_outputs,
         approval_decisions=decisions,
+        actor_id=user.id,
     )
 
 @router.get("/executions")

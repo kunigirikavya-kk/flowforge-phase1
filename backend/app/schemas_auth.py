@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, EmailStr, Field, field_validator
+from pydantic import BaseModel, BeforeValidator, EmailStr, Field, field_validator, model_validator
 
 MIN_PASSWORD_LENGTH = 12
 MAX_PASSWORD_LENGTH = 128
@@ -53,12 +53,21 @@ class AccountEmailRequest(EmailRequest):
 class RegisterRequest(EmailRequest):
     full_name: Name
     password: NewPassword
-    organization_name: Name
+    # organization_name is required for a brand-new workspace, but optional when
+    # the user is redeeming an invitation (the invitation owns the organization).
+    organization_name: Name | None = None
+    invite_token: str | None = None
 
     @field_validator("password")
     @classmethod
     def password_not_blank(cls, value: str) -> str:
         return validate_password(value)
+
+    @model_validator(mode="after")
+    def require_organization_or_invitation(self):
+        if not self.invite_token and not self.organization_name:
+            raise ValueError("Organization name is required unless accepting an invitation")
+        return self
 
 
 class LoginRequest(AccountEmailRequest):

@@ -19,7 +19,20 @@ class PassThroughPlugin(BaseNodePlugin):
 class TaskPlugin(BaseNodePlugin):
     node_type = "create_task"
     async def execute(self, config: dict, context: ExecutionContext) -> NodeResult:
-        return NodeResult(output={"task_title": config.get("title", "Automation task"), "status": "pending"})
+        title = str(config.get("title", "")).strip() or "Automation task"
+        priority = str(config.get("priority", "medium"))
+        if priority not in ("low", "medium", "high"):
+            priority = "medium"
+        return NodeResult(
+            output={"task_title": title, "status": "pending", "priority": priority},
+            effects=[{
+                "kind": "task",
+                "title": title,
+                "description": config.get("description"),
+                "priority": priority,
+                "assignee_id": config.get("assignee_id"),
+            }],
+        )
 
 class ApprovalPlugin(BaseNodePlugin):
     node_type = "manager_approval"
@@ -29,7 +42,16 @@ class ApprovalPlugin(BaseNodePlugin):
 class NotificationPlugin(BaseNodePlugin):
     node_type = "send_notification"
     async def execute(self, config: dict, context: ExecutionContext) -> NodeResult:
-        return NodeResult(output={"notification_sent": True, "title": config.get("title", "FlowForge notification")})
+        title = str(config.get("title", "")).strip() or "FlowForge notification"
+        return NodeResult(
+            output={"notification_sent": True, "title": title},
+            effects=[{
+                "kind": "notification",
+                "title": title,
+                "message": config.get("message"),
+                "user_id": config.get("user_id"),
+            }],
+        )
 
 class ConditionPlugin(BaseNodePlugin):
     node_type = "if_else"

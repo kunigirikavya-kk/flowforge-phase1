@@ -1,5 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+
 class Settings(BaseSettings):
     app_name: str = "FlowForge API"
     database_url: str = "postgresql+psycopg://flowforge:flowforge_dev@localhost:5432/flowforge"
@@ -10,6 +11,10 @@ class Settings(BaseSettings):
     refresh_token_days: int = 14
     refresh_cookie_secure: bool = False  # Enable when serving over HTTPS.
     frontend_url: str = "http://localhost:5173"
+    # "sync" runs the executor inside the API request; "celery" persists a queued
+    # execution and lets the worker finish it. Both write the same execution state.
+    execution_backend: str = "sync"
+    redis_url: str = "redis://localhost:6379/0"
     smtp_host: str | None = None
     smtp_port: int = 1025
     smtp_sender: str = "no-reply@flowforge.local"

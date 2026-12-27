@@ -1,26 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import AuthScreen from './components/AuthScreen.jsx'
 import { refreshSession, request, signOut, SessionExpiredError } from './api.js'
+import {
+  WORKFLOW_STATUSES as statuses,
+  filterWorkflows,
+  formatDate,
+  initials,
+  resetTokenFromHash,
+  statusName,
+  workflowCounts,
+} from './ui-format.js'
 
 const initialForm = { name: '', description: '' }
-const statuses = ['draft', 'active', 'paused', 'archived']
 
 function getResetToken() {
-  const prefix = '#reset-password='
-  if (!window.location.hash.startsWith(prefix)) return ''
-  try { return decodeURIComponent(window.location.hash.slice(prefix.length)) } catch { return '' }
+  return resetTokenFromHash(window.location.hash)
 }
-
-function initials(name) {
-  return (name || 'FlowForge').trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()
-}
-
-function formatDate(value) {
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-function statusName(value) { return value.charAt(0).toUpperCase() + value.slice(1) }
 
 export default function App() {
   const [resetToken, setResetToken] = useState(getResetToken)
@@ -113,12 +108,8 @@ function Workspace({ user, onLogout, loggingOut, onExpired }) {
   const formPanel = useRef(null)
   const mutation = useRef(false)
   const canManage = user?.role === 'admin' || user?.role === 'manager'
-  const counts = useMemo(() => Object.fromEntries(statuses.map(status => [status, workflows.filter(w => w.status === status).length])), [workflows])
-  const filtered = useMemo(() => {
-    const search = query.trim().toLowerCase()
-    return workflows.filter(w => (filter === 'all' || w.status === filter) &&
-      (!search || [w.name, w.description, w.category].some(value => (value || '').toLowerCase().includes(search))))
-  }, [workflows, query, filter])
+  const counts = useMemo(() => workflowCounts(workflows), [workflows])
+  const filtered = useMemo(() => filterWorkflows(workflows, query, filter), [workflows, query, filter])
 
   const handleError = useCallback(err => {
     if (err instanceof SessionExpiredError || err.status === 401) onExpired()

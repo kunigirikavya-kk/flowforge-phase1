@@ -10,7 +10,7 @@ from app.api.v1 import auth
 from app.config import settings
 from app.core.security import hash_password, verify_password
 from app.database import Base, get_db
-from app.models import Organization, User, PasswordResetToken
+from app.models import Organization, PasswordResetToken, User
 from app.routes import router as workflow_router
 
 PASSWORD = "A memorable passphrase 123"
