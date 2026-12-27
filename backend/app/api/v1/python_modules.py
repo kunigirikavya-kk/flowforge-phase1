@@ -1,13 +1,13 @@
+import shutil
 from pathlib import Path
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-from fastapi.responses import FileResponse
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 
 from app.api.dependencies import get_current_user
 from app.models import User
-from app.modules.documents import process_document, find_duplicate_documents
+from app.modules.documents import process_document
 from app.modules.invoices import extract_invoice
 from app.modules.rules import evaluate_rule
-import shutil
 
 router = APIRouter(prefix="/python", tags=["Python Automation"])
 UPLOAD_DIR = Path("runtime/uploads")

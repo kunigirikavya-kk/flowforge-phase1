@@ -1,7 +1,8 @@
 from celery import Celery
+
 from app.config import settings
 
-redis_url = "redis://localhost:6379/0"
+redis_url = settings.redis_url
 celery_app = Celery("flowforge", broker=redis_url, backend=redis_url)
 celery_app.conf.task_track_started = True
 celery_app.conf.task_acks_late = True

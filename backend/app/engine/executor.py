@@ -13,6 +13,7 @@ class ExecutionResult:
     status: str
     context: ExecutionContext
     node_outputs: dict[str, dict[str, Any]]
+    effects: list[dict[str, Any]]
 
 class WorkflowExecutor:
     def __init__(self, registry_instance=None, timeout_seconds: float = 300):
@@ -36,6 +37,7 @@ class WorkflowExecutor:
 
         async def run_nodes():
             executed_nodes: set[str] = set()
+            effects: list[dict[str, Any]] = []
             for node_id in workflow.topological_order():
                 node = workflow.nodes[node_id]
                 incoming = list(workflow.nx_graph.in_edges(node_id, data=True))
@@ -84,13 +86,15 @@ class WorkflowExecutor:
                 output = dict(result.output)
                 if result.branch is not None:
                     output["_flowforge_branch"] = result.branch
+                if result.effects:
+                    effects.extend(result.effects)
                 node_outputs[node_id] = output
                 for key, value in result.output.items():
                     context.set(f"{node_id}.{key}", value)
                 executed_nodes.add(node_id)
                 if output.get("status") == "waiting":
-                    return ExecutionResult("waiting", context, node_outputs)
-            return ExecutionResult("completed", context, node_outputs)
+                    return ExecutionResult("waiting", context, node_outputs, effects)
+            return ExecutionResult("completed", context, node_outputs, effects)
 
         return await asyncio.wait_for(run_nodes(), timeout=self.timeout_seconds)
 

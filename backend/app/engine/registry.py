@@ -7,6 +7,9 @@ from typing import Any
 class NodeResult:
     output: dict[str, Any]
     branch: str | None = None
+    # Side effects are declarative records the persistence layer applies in the
+    # same transaction as execution state (for example creating a Task row).
+    effects: list[dict[str, Any]] | None = None
 
 class BaseNodePlugin(ABC):
     node_type: str

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -13,11 +13,18 @@ approvals_router = APIRouter(prefix="/approvals", tags=["Approvals"])
 notifications_router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 @tasks_router.get("")
-def list_tasks(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return db.scalars(select(Task).where(
-        Task.organization_id == user.organization_id,
-        Task.assignee_id == user.id,
-    ).order_by(Task.created_at.desc())).all()
+def list_tasks(
+    scope: str = Query(default="assigned", pattern="^(assigned|all)$"),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = select(Task).where(Task.organization_id == user.organization_id)
+    if scope == "all":
+        if user.role not in ("admin", "manager"):
+            raise HTTPException(403, "Insufficient permissions")
+    else:
+        query = query.where(Task.assignee_id == user.id)
+    return db.scalars(query.order_by(Task.created_at.desc())).all()
 
 @tasks_router.post("")
 def create_task(payload: dict, user: User = Depends(require_roles("admin", "manager")), db: Session = Depends(get_db)):
@@ -60,7 +67,9 @@ def list_approvals(user: User = Depends(get_current_user), db: Session = Depends
     ).order_by(Approval.created_at.desc())).all()
 
 def decide_approval(approval_id: int, decision: str, comments: str | None, user: User, db: Session):
-    approval = db.get(Approval, approval_id)
+    # Lock the approval row so two concurrent decisions cannot both resume the
+    # same execution.
+    approval = db.scalar(select(Approval).where(Approval.id == approval_id).with_for_update())
     if approval is None or approval.organization_id != user.organization_id:
         raise HTTPException(404, "Approval not found")
     if approval.approver_id != user.id and user.role not in ("admin",):

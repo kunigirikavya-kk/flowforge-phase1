@@ -1,7 +1,7 @@
 """Optional SMTP delivery for password reset; local Docker uses Mailpit."""
-from email.message import EmailMessage
 import smtplib
 import ssl
+from email.message import EmailMessage
 from urllib.parse import quote
 
 from app.config import settings
