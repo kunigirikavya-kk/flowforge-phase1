@@ -1,0 +1,41 @@
+# Render Blueprint for FlowForge (backend + database).
+# Import via Render Dashboard → New → Blueprint → pick this repository.
+# The frontend is served by Vercel (see frontend/vercel.json) and proxies /api
+# back to this service — set its rewrite target to this service's URL.
+#
+# Docs: docs/DEPLOYMENT_VERCEL_RENDER.md
+services:
+  - type: web
+    name: flowforge-api
+    runtime: docker
+    rootDir: backend
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: flowforge-db
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: REFRESH_COOKIE_SECURE
+        value: "true"
+      - key: EXECUTION_BACKEND
+        value: sync
+      - key: WEB_WORKERS
+        value: "2"
+      # Replace with your real Vercel domain after the frontend deploy
+      # (or edit these two directly in the Render dashboard).
+      - key: FRONTEND_URL
+        value: https://REPLACE-WITH-YOUR-VERCEL-APP.vercel.app
+      - key: CORS_ORIGINS
+        value: '["https://REPLACE-WITH-YOUR-VERCEL-APP.vercel.app"]'
+
+# Free PostgreSQL (expires after 30 days on Render's free plan — for a
+# longer-lived database use Neon instead and drop this block, then set
+# DATABASE_URL in the dashboard to the Neon connection string).
+databases:
+  - name: flowforge-db
+    databaseName: flowforge
+    plan: free

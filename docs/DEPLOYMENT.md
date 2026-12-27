@@ -1,8 +1,8 @@
 # Deployment Guide
 
-**Cloud (recommended for demos/interviews):** see [DEPLOYMENT_RAILWAY.md](DEPLOYMENT_RAILWAY.md) —
-a verified 3-service Railway deployment (API + nginx SPA + PostgreSQL) that fits the
-free plan, runs `alembic upgrade head` on every boot, and needs no credit card.
+**Cloud (free tiers):** pick one of the verified paths —
+- [DEPLOYMENT_VERCEL_RENDER.md](DEPLOYMENT_VERCEL_RENDER.md) — **recommended combo**: Vercel serves the SPA (same-origin `/api` rewrites) + Render runs the Dockerized API with migrations on boot; Blueprint included.
+- [DEPLOYMENT_RAILWAY.md](DEPLOYMENT_RAILWAY.md) — single-platform alternative (3 Railway services: API + nginx SPA + Postgres).
 
 ## Topology
 
