@@ -1,108 +1,128 @@
 # FlowForge – Business Automation Platform
 
-Business automation platform: React + FastAPI + PostgreSQL, with a Python-first Streamlit interface.
+FlowForge lets teams describe a business process as a visual workflow graph —
+triggers, actions, conditions, approvals, ETL and document processing — then
+validate it, version it, execute it, and track every task, notification and
+approval it produces.
 
-## Prerequisites
-- Python 3.11+
-- Node.js 20+
-- Docker Desktop
-- Git
+**Stack:** React 19 + Vite (SPA) · FastAPI (modular monolith) · PostgreSQL /
+SQLite · Streamlit analyst UI · Celery + Redis (optional async execution) ·
+pure-Python automation modules (documents, invoices, ETL, rules, concurrency).
 
-## 1. Start PostgreSQL and Redis
-From the project root:
-```bash
-docker compose up -d
-```
+| Document | What is inside |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System diagrams, engine design, data model, auth + execution flows |
+| [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | Every endpoint (59 routes) with payloads |
+| [docs/TESTING.md](docs/TESTING.md) | Test suites, E2E smoke, CI |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Docker Compose, production hardening |
+| [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md) | Tables, columns, indexes, migrations |
+| [docs/PYTHON_ENGINE.md](docs/PYTHON_ENGINE.md), [docs/STREAMLIT.md](docs/STREAMLIT.md), [docs/CLI.md](docs/CLI.md) | Python-first surfaces |
+| [PROJECT_STATUS.md](PROJECT_STATUS.md) | Current completion state and verification numbers |
 
-The local PostgreSQL credentials configured in `docker-compose.yml` are:
-- Database: `flowforge`
-- User: `flowforge`
-- Password: `flowforge_dev`
-- Port: `5432`
+## Quick start (development)
 
-If you already created the Docker volume with different credentials, changing the values in Compose will not update the existing database user. Update the PostgreSQL role password or recreate the local volume only if you are comfortable losing its local database data.
+Prerequisites: Python 3.11+, Node.js 20+.
 
-## 2. Start the backend
+### 1. Backend
+
 ```bash
 cd backend
 python -m venv .venv
-```
-
-Windows PowerShell:
-```powershell
-.venv\Scripts\Activate.ps1
-copy .env.example .env
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+cp .env.example .env               # defaults work with SQLite-free dev? see note
 python -m uvicorn app.main:app --reload
 ```
 
-macOS/Linux:
-```bash
-source .venv/bin/activate
-cp .env.example .env
-pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
-```
+- API: http://localhost:8000 · Swagger: http://localhost:8000/docs · Health: http://localhost:8000/health
+- By default the API uses the `DATABASE_URL` from `backend/.env`. With Docker
+  Compose running (next section) that is PostgreSQL; for a zero-dependency
+  dev server set `DATABASE_URL=sqlite:///runtime/flowforge.db`.
 
-Backend: http://localhost:8000  
-Swagger: http://localhost:8000/docs  
-Health: http://localhost:8000/health
+### 2. Frontend
 
-## 3. Start the frontend
-Open a second terminal from the project root:
 ```bash
 cd frontend
 npm install
-```
-
-Optional: copy `.env.example` to `.env.local` if you need to override the API URL.
-```powershell
-copy .env.example .env.local
-```
-
-Start Vite:
-```bash
 npm run dev
 ```
 
-Frontend: http://localhost:5173
+Frontend: http://localhost:5173 — the Vite dev server proxies `/api` and
+`/health` to `http://127.0.0.1:8000`, so no CORS setup is needed. To point the
+SPA at another API host set `VITE_API_URL` (see `frontend/.env.example`).
 
-If Vite reports port 5173 is occupied and starts on 5174 instead, the backend's default CORS allowlist supports both ports. If your existing `backend/.env` defines `CORS_ORIGINS`, update that line to include the exact frontend origin:
+### 3. PostgreSQL + Redis (optional, Docker)
 
-```dotenv
-CORS_ORIGINS=["http://localhost:5173","http://localhost:5174","http://127.0.0.1:5173","http://127.0.0.1:5174"]
+```bash
+docker compose up -d          # db, redis, mailpit (or the full stack)
+docker compose ps
 ```
 
-Restart FastAPI after changing `.env`. Use the same hostname for frontend and API (prefer `localhost`) so that the refresh cookie works as expected. For a different frontend port, explicitly add its origin and update `FRONTEND_URL` if sending password-reset links. In production replace the development list with your trusted HTTPS frontend origin; do not use a wildcard with credentials.
+Local PostgreSQL credentials live in `docker-compose.yml` (flowforge /
+flowforge_dev / port 5432). If you already created the Docker volume with
+different credentials, changing Compose values will not update the existing
+database user — update the PostgreSQL role password or recreate the volume.
 
-## Phase 1 API
-- `GET /health`
-- `POST /api/v1/workflows`
-- `GET /api/v1/workflows`
-- `GET /api/v1/workflows/{workflow_id}`
-- `PATCH /api/v1/workflows/{workflow_id}`
-- `DELETE /api/v1/workflows/{workflow_id}`
+### 4. Streamlit analyst UI
 
-## Workspace frontend features
-- Responsive login, registration, password reset and workspace dashboard.
-- View total, active, draft and paused counts, with status filtering and workflow search.
-- Create workflows with name and description.
-- Edit existing workflows.
-- Change workflow status: draft, active, paused, or archived.
-- Delete workflows after confirmation.
-- Refresh the workflow list and view API error/success messages.
+```bash
+cd backend
+source .venv/bin/activate
+streamlit run streamlit_app.py
+```
 
+Ten pages: Overview, Workflows, Graph Builder (visual node/edge editor),
+Executions, Documents, Invoice Automation, ETL Pipelines, Tasks and
+Approvals, Analytics, AI Assistant.
 
-## Authentication and validation
+### 5. Run the tests
 
-- Registration requires a valid email, full name and organization name (2–150 characters after trimming), and a password of 12–128 characters that is not only whitespace. The web form requires password confirmation; the API independently validates the submitted fields.
-- Emails are normalized; duplicate registration returns HTTP 409. Sign-in and password reset can look up existing internal demo addresses such as `.local`; new registrations still require a valid email address. Existing passwords still work even if they predate the new registration minimum. Configure a strong, unique `JWT_SECRET_KEY`.
-- Access tokens remain in browser memory and refresh tokens use an HTTP-only cookie. Expired access tokens are refreshed once and the original protected request is retried once; an invalid refresh requires signing in again.
-- On HTTPS deployments set `REFRESH_COOKIE_SECURE=true`, configure trusted CORS origins, use a unique secret, and add production-grade authentication rate limiting and monitoring.
+```bash
+cd backend && python -m pytest tests -q && python scripts/e2e_smoke.py
+cd ../frontend && npm test && npm run build
+```
+
+See [docs/TESTING.md](docs/TESTING.md) for the full matrix.
+
+## What is implemented
+
+- **Auth & organizations** — register (with invitation redemption), login,
+  rotating refresh tokens in HttpOnly cookies, password reset, role guard
+  (admin/manager/employee), departments.
+- **Workflow platform** — CRUD, graph validation (cycles, edges, config),
+  immutable published versions, manual execution with idempotency keys,
+  duplicate/archive, per-node audit records.
+- **Execution engine** — async, timeout-guarded, topological; branch routing
+  (`if_else`, `business_rule`), approvals pause/resume, declarative side
+  effects persisted as Tasks and Notifications; optional Celery backend
+  (`EXECUTION_BACKEND=celery`).
+- **Operations** — tasks (assigned/all scopes), approval decisions
+  (row-locked), notifications (read/unread), analytics overview.
+- **Python automation** — document text extraction (pdf/xlsx/csv/json, sha256,
+  size cap), invoice field extraction, `${}`-expression rule evaluation, ETL
+  extract→clean→export, async/thread/process concurrency helpers.
+- **Frontend SPA** — auth screen (login/register/forgot/reset), workspace
+  dashboard with stats/filters/search, session restore, single-flight token
+  refresh.
+- **Streamlit app** — visual graph builder with templates, live validation and
+  publish/execute; document, invoice and ETL consoles.
+
+Full endpoint inventory: [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md).
+
+## Authentication notes
+
+- Access tokens live in browser memory (15 min); refresh tokens are HttpOnly
+  cookies with rotation and reuse detection (14 days).
+- Login errors are generic; reset/invitation tokens are stored hashed and are
+  single-use; resetting a password revokes refresh tokens.
+- On HTTPS deployments set `REFRESH_COOKIE_SECURE=true`, restrict
+  `CORS_ORIGINS` to trusted origins, and use a unique `JWT_SECRET_KEY`.
 
 ### Local password-reset email
 
-Docker Compose connects the existing Mailpit service to the backend automatically. For a backend run directly with Uvicorn, start Mailpit with `docker compose up -d mailpit` and add the following to your existing **backend/.env** (do not replace your database URL or JWT secret):
+Docker Compose wires Mailpit to the backend automatically. For a bare uvicorn
+dev server start Mailpit (`docker compose up -d mailpit`) and add to
+`backend/.env`:
 
 ```dotenv
 SMTP_HOST=localhost
@@ -111,51 +131,22 @@ SMTP_SENDER=no-reply@flowforge.local
 FRONTEND_URL=http://localhost:5173
 ```
 
-Restart the API, select **Forgot password?** in the web app, and open the message at http://localhost:8025. The link is valid for one hour and is single-use. Resetting a password revokes existing refresh tokens. If SMTP is not configured the API returns a clear unavailable message, rather than claiming an email was sent. Mailpit is a local test inbox, not a real external email service. To use real SMTP, configure the host, sender, port, optional username/password and STARTTLS, and the actual frontend URL.
+Open http://localhost:8025 for the inbox. Reset links are valid one hour,
+single-use, and revoking refresh tokens on reset. Without SMTP configured the
+API clearly reports email as unavailable.
 
-### Tests
+## Docker Compose (full stack)
 
-```powershell
-cd backend
-python -m pytest tests -q
-cd ../frontend
-npm test
-npm run build
+```bash
+docker compose up -d --build
 ```
 
-Authentication API tests use an isolated SQLite database and do not modify your local FlowForge database.
+Services: `db` (postgres), `redis`, `backend`, `worker` + `beat` (Celery),
+`frontend` (nginx-served SPA), `mailpit` (SMTP sink), `streamlit`.
 
 ## Notes
-- PostgreSQL is used locally through Docker Compose and the existing `flowforge_postgres` volume is preserved.
-- Use Alembic for schema changes: `cd backend; .\.venv\Scripts\alembic.exe upgrade head`.
-- Authentication uses Argon2 passwords, short-lived bearer access tokens and HTTP-only rotating refresh cookies.
-- AI generation remains unavailable until a provider credential is configured.
 
-## Docker
-```powershell
-docker compose up -d --build
-docker compose exec backend alembic upgrade head
-docker compose ps
-```
-
-Mailpit is available at http://localhost:8025.
-
-## Python-first interface
-Start FastAPI and Streamlit without the React frontend:
-```powershell
-cd backend
-.\.venv\Scripts\Activate.ps1
-python -m uvicorn app.main:app --reload
-streamlit run streamlit_app.py --server.port 8501
-```
-Streamlit: http://localhost:8501
-
-## Typer CLI
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m app.cli --help
-.\.venv\Scripts\python.exe -m app.cli workflow validate ..\demo\workflows\employee_onboarding.json
-.\.venv\Scripts\python.exe -m app.cli workflow run ..\demo\workflows\employee_onboarding.json
-.\.venv\Scripts\python.exe -m app.cli document process ..\demo\data\employees.csv
-.\.venv\Scripts\python.exe -m app.cli etl run ..\demo\data\employees.csv ..\runtime\employees.xlsx
-```
+- Use Alembic for schema changes: `cd backend && alembic upgrade head`.
+  Never reset or recreate the existing `flowforge_postgres` volume.
+- Demo material: `demo/workflows/employee_onboarding.json` and
+  `demo/data/employees.csv` feed the Streamlit Graph Builder and ETL demos.

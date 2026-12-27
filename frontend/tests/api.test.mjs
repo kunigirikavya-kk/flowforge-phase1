@@ -9,7 +9,7 @@ test('session bootstrap, concurrent refresh, retry, sign out and public errors',
   let rejectRefresh = false
   const realFetch = globalThis.fetch
   globalThis.fetch = async (url, options) => {
-    const path = new URL(url).pathname
+    const path = new URL(url, 'http://localhost').pathname
     assert.equal(options.credentials, 'include')
     if (path.endsWith('/auth/login')) return reply(200, { access_token: token })
     if (path.endsWith('/auth/refresh')) {
