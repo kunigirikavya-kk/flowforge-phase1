@@ -350,6 +350,8 @@ flowforge-phase1/
 | [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | All 59 endpoints with payloads |
 | [docs/TESTING.md](docs/TESTING.md) | Test suites, E2E smoke, CI |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Compose topology, production checklist |
+| [docs/DEPLOYMENT_VERCEL_RENDER.md](docs/DEPLOYMENT_VERCEL_RENDER.md) | Free-tier cloud deploy (Vercel SPA + Render API) |
+| [docs/DEPLOYMENT_RAILWAY.md](docs/DEPLOYMENT_RAILWAY.md) | Single-platform alternative (Railway) |
 | [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md) | Tables, invariants, migrations |
 | [docs/PYTHON_ENGINE.md](docs/PYTHON_ENGINE.md) | Engine semantics + how to add a node type |
 | [docs/STREAMLIT.md](docs/STREAMLIT.md) · [docs/CLI.md](docs/CLI.md) | Python-first surfaces |
