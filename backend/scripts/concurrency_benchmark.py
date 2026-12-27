@@ -3,6 +3,7 @@ import time
 
 from app.modules.concurrency import gather_async
 
+
 async def controlled_task(delay: float) -> float:
     await asyncio.sleep(delay)
     return delay

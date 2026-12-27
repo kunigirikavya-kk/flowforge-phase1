@@ -1,4 +1,6 @@
-const API = (import.meta.env?.VITE_API_URL || 'http://localhost:8000/api/v1').replace(/\/$/, '')
+// Default to a relative base so the SPA works behind the Vite dev/preview proxy
+// (single origin, no CORS); set VITE_API_URL to target an absolute API host.
+const API = (import.meta.env?.VITE_API_URL || '/api/v1').replace(/\/$/, '')
 let accessToken = ''
 let refreshPromise = null
 let signOutPromise = null
